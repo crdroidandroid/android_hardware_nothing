@@ -1114,8 +1114,12 @@ public class GlyphEffects {
         java.io.File customCsv = new java.io.File(
                 context.getFilesDir(), "custom_ringtones/" + fileName.replace(".ogg", ".csv"));
         String timeline = loadTimelineCached(oggFile, customCsv);
-        // Audio playback: ONLY during user preview (forceAudio = true)
-        if (forceAudio) {
+        // Audio playback: ONLY during user preview (forceAudio = true), and never
+        // when the caller asked for silence (audioStreamType == -1).  A notification
+        // that has its own sound is flagged that way by FlipToGlyphService, and
+        // playing the custom ringtone on top of the system notification sound
+        // produced two overlapping players for a single notification.
+        if (forceAudio && audioStreamType != -1) {
             try {
                 // Audio Play Broadcast for selection screen synchronization
                 context.sendBroadcast(
