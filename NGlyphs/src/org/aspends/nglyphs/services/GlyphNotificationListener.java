@@ -454,12 +454,31 @@ public class GlyphNotificationListener
             if (n != null) {
                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
                     String channelId = n.getChannelId();
-                    android.app.NotificationManager manager =
-                            getSystemService(android.app.NotificationManager.class);
-                    if (manager != null && channelId != null) {
-                        android.app.NotificationChannel channel =
-                                manager.getNotificationChannel(channelId);
-                        if (channel != null && channel.getSound() != null) {
+                    if (channelId != null) {
+                        // NotificationManager#getNotificationChannel(id) resolves the
+                        // channel against *our* package, so it never found the posting
+                        // app's channel and every notification looked silent.  Query the
+                        // posting package instead: as system uid the notification service
+                        // lets us read another package's channel through a context created
+                        // for that package.
+                        android.app.NotificationChannel channel = null;
+                        try {
+                            android.content.Context pkgContext = createPackageContext(
+                                    pkgName, android.content.Context.CONTEXT_IGNORE_SECURITY);
+                            android.app.NotificationManager manager =
+                                    pkgContext.getSystemService(
+                                            android.app.NotificationManager.class);
+                            if (manager != null) {
+                                channel = manager.getNotificationChannel(channelId);
+                            }
+                        } catch (Exception ignored) {
+                        }
+                        // Mirror the framework: a channel only makes a sound when it has
+                        // one and its importance is DEFAULT or higher (LOW/MIN/NONE are
+                        // silent).
+                        if (channel != null && channel.getSound() != null
+                                && channel.getImportance()
+                                        >= android.app.NotificationManager.IMPORTANCE_DEFAULT) {
                             hasSound = true;
                         }
                     }
