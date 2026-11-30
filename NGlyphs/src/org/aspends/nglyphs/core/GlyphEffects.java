@@ -30,7 +30,7 @@ public class GlyphEffects {
     private static final AtomicLong sessionCounter = new AtomicLong(0);
     private static volatile int activeStreamType = -1;
     private static volatile boolean activeIsRingtone = false;
-    private static android.media.MediaPlayer previewPlayer;
+    private static volatile android.media.MediaPlayer previewPlayer;
 
     private static final int FRAME_DURATION = 20;
     private static final GlyphManagerV2.Glyph[] GLYPH_ORDER = {GlyphManagerV2.Glyph.CAMERA,
@@ -1039,19 +1039,38 @@ public class GlyphEffects {
             watchdog.setDaemon(true);
             watchdog.start();
         }
-        if (previewPlayer != null) {
-            try {
-                if (previewPlayer.isPlaying())
-                    previewPlayer.stop();
-                previewPlayer.release();
-            } catch (Exception ignored) {
-            }
-            previewPlayer = null;
-        }
+        stopPreviewPlayer();
         highPrioritySession = -1;
         AnimationManager.setHighPriorityActive(false);
         GlyphManagerV2.getInstance().toggleAll(false);
         AnimationManager.refreshBackgroundState();
+    }
+
+    /**
+     * Stops and releases the tone player shared by all glyph effects.  A single
+     * player means two notifications arriving together cannot layer the same
+     * tone on top of itself, and the player object is always freed instead of
+     * being orphaned when the reference is replaced.
+     */
+    private static void stopPreviewPlayer() {
+        android.media.MediaPlayer player = previewPlayer;
+        previewPlayer = null;
+        releasePlayer(player);
+    }
+
+    private static void releasePlayer(android.media.MediaPlayer player) {
+        if (player == null) {
+            return;
+        }
+        try {
+            if (player.isPlaying())
+                player.stop();
+        } catch (Exception ignored) {
+        }
+        try {
+            player.release();
+        } catch (Exception ignored) {
+        }
     }
 
     /**
@@ -1116,10 +1135,13 @@ public class GlyphEffects {
         String timeline = loadTimelineCached(oggFile, customCsv);
         // Audio playback: ONLY during user preview (forceAudio = true), and never
         // when the caller asked for silence (audioStreamType == -1).  A notification
-        // that has its own sound is flagged that way by FlipToGlyphService, and
-        // playing the custom ringtone on top of the system notification sound
-        // produced two overlapping players for a single notification.
+        // that has its own sound is flagged that way by FlipToGlyphService, so the
+        // custom tone is never layered on top of the system notification sound.
+        android.media.MediaPlayer player = null;
         if (forceAudio && audioStreamType != -1) {
+            // Replace, never stack: a second notification arriving while the first
+            // tone is still playing must not start a second MediaPlayer.
+            stopPreviewPlayer();
             try {
                 // Audio Play Broadcast for selection screen synchronization
                 context.sendBroadcast(
@@ -1135,30 +1157,31 @@ public class GlyphEffects {
                 }
 
                 java.io.File playable = stageForMediaserver(context, oggFile);
-                previewPlayer = new android.media.MediaPlayer();
-                previewPlayer.setDataSource(playable.getAbsolutePath());
+                player = new android.media.MediaPlayer();
+                previewPlayer = player;
+                player.setDataSource(playable.getAbsolutePath());
 
                 int usage = android.media.AudioAttributes.USAGE_NOTIFICATION;
                 if (audioStreamType == android.media.AudioManager.STREAM_RING) {
                     usage = android.media.AudioAttributes.USAGE_NOTIFICATION_RINGTONE;
                 }
 
-                previewPlayer.setAudioAttributes(new android.media.AudioAttributes.Builder()
+                player.setAudioAttributes(new android.media.AudioAttributes.Builder()
                                 .setUsage(usage)
                                 .setContentType(
                                         android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
                                 .build());
 
-                previewPlayer.setLooping(isRingtone);
+                player.setLooping(isRingtone);
 
-                previewPlayer.setOnErrorListener((mp, what, extra) -> {
+                player.setOnErrorListener((mp, what, extra) -> {
                     android.util.Log.e(
                             "GlyphEffects", "MediaPlayer Error: what=" + what + " extra=" + extra);
                     return false;
                 });
 
-                previewPlayer.prepare();
-                previewPlayer.start();
+                player.prepare();
+                player.start();
                 android.util.Log.d("GlyphEffects", "MediaPlayer started successfully.");
             } catch (Exception e) {
                 android.util.Log.e(
@@ -1284,6 +1307,14 @@ public class GlyphEffects {
         } catch (Exception e) {
             e.printStackTrace();
         } finally {
+            // Always free this effect's own player, even when a newer effect has
+            // already taken over the shared reference.
+            if (player != null) {
+                if (previewPlayer == player) {
+                    previewPlayer = null;
+                }
+                releasePlayer(player);
+            }
             if (sessionCounter.get() == sessionId) {
                 updateAll(0, context, audioStreamType);
                 GlyphManagerV2.getInstance().setFrame(new int[15]); // Clear any meter data
