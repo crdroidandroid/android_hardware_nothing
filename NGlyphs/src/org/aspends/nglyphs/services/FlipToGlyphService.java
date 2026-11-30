@@ -107,6 +107,13 @@ public class FlipToGlyphService extends Service implements SensorEventListener {
                                     && intent.getBooleanExtra("suppress_audio", false))) {
                         notifStream = -1;
                     }
+                    // crDroid's "Noisy Notifications" switch (sound with the screen on)
+                    // also governs the custom glyph tone.  When it is off the framework
+                    // stays silent while the screen is on, so the tone must stay silent
+                    // too instead of talking over a notification the user muted.
+                    if (notifStream != -1 && notificationsMutedWhileScreenOn()) {
+                        notifStream = -1;
+                    }
                     triggerEffect("glyph_blink_style", notifStream);
                     break;
 
@@ -119,6 +126,20 @@ public class FlipToGlyphService extends Service implements SensorEventListener {
             }
         }
         return START_STICKY;
+    }
+
+    /**
+     * True when the framework would keep notification sounds silent because the
+     * screen is on and the user turned off "Noisy Notifications"
+     * (Settings.System.NOTIFICATION_SOUND_VIB_SCREEN_ON).
+     */
+    private boolean notificationsMutedWhileScreenOn() {
+        PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+        if (pm == null || !pm.isInteractive()) {
+            return false;
+        }
+        return android.provider.Settings.System.getInt(getContentResolver(),
+                "notification_sound_vib_screen_on", 1) == 0;
     }
 
     /**
