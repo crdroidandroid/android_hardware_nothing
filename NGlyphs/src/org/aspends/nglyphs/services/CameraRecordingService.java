@@ -19,6 +19,14 @@ import org.aspends.nglyphs.core.GlyphManagerV2;
 public class CameraRecordingService extends Service {
     private static final String TAG = "CameraRecordingService";
     private static final String PREF_MASTER_ALLOW = "master_allow";
+    /**
+     * Nothing's camera owns the recording LED through its own "Recording light"
+     * setting (it opens and closes a LightsManager session for the video glyph
+     * scene).  This service only knows that something is recording, not whether
+     * the user wants the light, so it must not override the camera — otherwise
+     * the LED is on for every recording no matter what the setting says.
+     */
+    private static final String NOTHING_CAMERA_PACKAGE = "com.nothing.camera";
 
     private AppOpsManager appOps;
     private TelecomManager telecomManager;
@@ -75,6 +83,7 @@ public class CameraRecordingService extends Service {
                 && cameraPackage != null
                 && micPackage != null
                 && cameraPackage.equals(micPackage)
+                && !NOTHING_CAMERA_PACKAGE.equals(cameraPackage)
                 && !isCallActive()
                 && isCameraApp(cameraPackage);
 
