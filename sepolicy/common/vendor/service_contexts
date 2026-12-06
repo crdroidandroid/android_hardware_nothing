@@ -2,9 +2,6 @@
 com.nothing.camera.postproc.IPostProcService/default    u:object_r:vendor_hal_camera_service:s0
 vendor.noth.hardware.camera.INtCamService/default    u:object_r:vendor_hal_camera_service:s0
 
-# Charging
-vendor.noth.hardware.charge.ICharge/default     u:object_r:vendor_hal_charge_service:s0
-
 # Fingerprint
 vendor.goodix.hardware.biometrics.fingerprint.IGoodixFingerprintDaemon/default    u:object_r:hal_fingerprint_service:s0
 
