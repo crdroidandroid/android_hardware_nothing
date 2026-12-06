@@ -19,3 +19,4 @@
 # Vibrator
 /vendor/bin/hw/android\.hardware\.vibrator\.service\.nothing[^/]*      u:object_r:hal_vibrator_default_exec:s0
 /mnt/vendor/persist/haptic(/.*)?      u:object_r:vendor_persist_data_file:s0
+/vendor/bin/hw/vendor\.noth\.hardware\.camera-service    u:object_r:hal_camera_default_exec:s0
