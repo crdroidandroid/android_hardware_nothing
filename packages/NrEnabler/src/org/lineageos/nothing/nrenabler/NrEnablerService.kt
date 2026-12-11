@@ -132,7 +132,10 @@ class NrEnablerService : Service() {
             mode = when {
                 !supportsSa -> NrConfig.NR_CONFIG_NSA
                 hideSa || mode == NR_CONFIG_UNKNOWN -> {
-                    if (defaultSaEnabled) {
+                    // Carrier configs without Nothing's key (AOSP/crDroid) say nothing
+                    // about SA, so follow the carrier's advertised capability instead
+                    // of forcing NSA only, otherwise SA-only networks stay on LTE.
+                    if (defaultSaEnabled || !config.containsKey(NT_CARRIER_DEFAULT_SA_ENABLED_BOOL)) {
                         NrConfig.NR_CONFIG_COMBINED_SA_NSA
                     } else {
                         NrConfig.NR_CONFIG_NSA
