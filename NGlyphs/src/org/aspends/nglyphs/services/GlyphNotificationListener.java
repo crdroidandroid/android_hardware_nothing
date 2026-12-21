@@ -58,10 +58,12 @@ public class GlyphNotificationListener
     private final ConcurrentHashMap<String, Long> activeRawProgressMap = new ConcurrentHashMap<>();
 
     private MediaSessionManager mediaSessionManager;
+    private boolean mediaSessionsListenerRegistered = false;
     private final Map<MediaSession.Token, MediaController.Callback> mediaCallbacks =
             new ConcurrentHashMap<>();
     private final MediaSessionManager.OnActiveSessionsChangedListener sessionsListener =
             this::updateMediaSessions;
+    private final Runnable mediaSessionsInitRunnable = this::initMediaSessions;
     private final Runnable smoothProgressRunnable = this::updateSmoothProgress;
     private MediaController activeController = null;
     private boolean isMusicActive = false;
@@ -216,13 +218,7 @@ public class GlyphNotificationListener
             }
         }
 
-        mediaSessionManager = (MediaSessionManager) getSystemService(Context.MEDIA_SESSION_SERVICE);
-        if (mediaSessionManager != null) {
-            mediaSessionManager.addOnActiveSessionsChangedListener(sessionsListener,
-                    new ComponentName(this, GlyphNotificationListener.class), handler);
-            updateMediaSessions(mediaSessionManager.getActiveSessions(
-                    new ComponentName(this, GlyphNotificationListener.class)));
-        }
+        initMediaSessions();
 
         sensorManager = (SensorManager) getSystemService(SENSOR_SERVICE);
         if (sensorManager != null) {
@@ -249,12 +245,51 @@ public class GlyphNotificationListener
             }
             keyguardListener = null;
         }
-        if (mediaSessionManager != null)
-            mediaSessionManager.removeOnActiveSessionsChangedListener(sessionsListener);
+        handler.removeCallbacks(mediaSessionsInitRunnable);
+        if (mediaSessionsListenerRegistered && mediaSessionManager != null) {
+            try {
+                mediaSessionManager.removeOnActiveSessionsChangedListener(sessionsListener);
+            } catch (RuntimeException ignored) {
+            }
+        }
+        mediaSessionsListenerRegistered = false;
+        mediaSessionManager = null;
         clearMediaCallbacks();
         handler.removeCallbacksAndMessages(null);
         if (instance == this)
             instance = null;
+    }
+
+    private void initMediaSessions() {
+        if (mediaSessionsListenerRegistered)
+            return;
+        final ComponentName component =
+                new ComponentName(this, GlyphNotificationListener.class);
+        try {
+            // Do not use the cached system service here: MediaSessionManager captures the
+            // ISessionManager binder in its constructor, and during early boot the service may
+            // not be registered yet, leaving a manager with a null binder.
+            MediaSessionManager manager = new MediaSessionManager(this);
+            manager.addOnActiveSessionsChangedListener(sessionsListener, component, handler);
+            mediaSessionManager = manager;
+            mediaSessionsListenerRegistered = true;
+            updateMediaSessions(manager.getActiveSessions(component));
+        } catch (RuntimeException e) {
+            if (mediaSessionsListenerRegistered) {
+                try {
+                    mediaSessionManager.removeOnActiveSessionsChangedListener(sessionsListener);
+                } catch (RuntimeException ignored) {
+                }
+                mediaSessionsListenerRegistered = false;
+                mediaSessionManager = null;
+            }
+            clearMediaCallbacks();
+            activeController = null;
+            isMusicActive = false;
+            handler.removeCallbacks(smoothProgressRunnable);
+            handler.removeCallbacks(mediaSessionsInitRunnable);
+            handler.postDelayed(mediaSessionsInitRunnable, 1000);
+        }
     }
 
     private void refreshLocalActiveEssentials() {
