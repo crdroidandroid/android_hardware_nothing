@@ -180,6 +180,18 @@ public class GlyphManagerV2 {
         writeSysfs(effect.path, String.valueOf(value));
     }
 
+    /**
+     * Clear the two camera effect nodes the Nothing camera writes directly.
+     * Used when its camera app-op goes idle so a crash or a missed onClose
+     * cannot leave the video or fill light lit.
+     */
+    public void clearCameraLights() {
+        java.util.Map<String, String> updates = new java.util.LinkedHashMap<>();
+        updates.put(PATH_ROOT + "/video_leds_effect", "0");
+        updates.put(PATH_ROOT + "/rear_cam_leds_effect", "0 0 0");
+        withWakeLock(1000, () -> ShellUtils.fastWriteBatch(updates));
+    }
+
     public void resetAll() { toggleAll(false); }
 
     public void toggleAll(boolean turnOn) {

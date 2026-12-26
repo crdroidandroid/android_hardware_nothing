@@ -39,7 +39,16 @@ public class CameraRecordingService extends Service {
 
     private final AppOpsManager.OnOpActiveChangedListener cameraListener =
             (op, uid, packageName, active) -> {
+                boolean nothingCameraWasActive =
+                        NOTHING_CAMERA_PACKAGE.equals(cameraPackage);
                 cameraPackage = active ? packageName : null;
+                if (nothingCameraWasActive
+                        && !NOTHING_CAMERA_PACKAGE.equals(cameraPackage)) {
+                    // The Nothing camera drives the glyph nodes itself and its
+                    // onClose only closes the LightsManager session; make sure
+                    // the fill and video nodes are cleared when it lets go.
+                    GlyphManagerV2.getInstance().clearCameraLights();
+                }
                 handler.post(this::evaluateRecordingState);
             };
 
