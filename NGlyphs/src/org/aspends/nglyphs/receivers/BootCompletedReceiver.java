@@ -39,27 +39,29 @@ public class BootCompletedReceiver extends BroadcastReceiver {
                 Log.e(TAG, "Failed to start CameraRecordingService", e);
             }
 
-            // Start enabled services
+            // Start enabled services. Volume and flip default to on; the rest default to off,
+            // as in the settings UI.
             startServiceIfEnabled(
-                    context, prefs, "flip_to_glyph_enabled", FlipToGlyphService.class);
+                    context, prefs, "flip_to_glyph_enabled", true, FlipToGlyphService.class);
             startServiceIfEnabled(
-                    context, prefs, "battery_glyph_enabled", BatteryGlyphService.class);
+                    context, prefs, "battery_glyph_enabled", false, BatteryGlyphService.class);
             startServiceIfEnabled(
-                    context, prefs, "powershare_glyph_enabled", PowershareService.class);
+                    context, prefs, "powershare_glyph_enabled", false, PowershareService.class);
             startServiceIfEnabled(
-                    context, prefs, "volume_bar_enabled", VolumeObserverService.class);
-            startServiceIfEnabled(context, prefs, "shake_enabled", ShakeToGlyphService.class);
+                    context, prefs, "volume_bar_enabled", true, VolumeObserverService.class);
             startServiceIfEnabled(
-                    context, prefs, "auto_brightness_enabled", AutoBrightnessService.class);
+                    context, prefs, "shake_enabled", false, ShakeToGlyphService.class);
+            startServiceIfEnabled(
+                    context, prefs, "auto_brightness_enabled", false, AutoBrightnessService.class);
 
-            startServiceIfEnabled(context, prefs, "assistant_animations_enabled",
+            startServiceIfEnabled(context, prefs, "assistant_animations_enabled", false,
                     AssistantInteractionService.class);
         }
     }
 
-    private void startServiceIfEnabled(
-            Context context, SharedPreferences prefs, String key, Class<?> serviceClass) {
-        boolean enabled = prefs.getBoolean(key, true); // Default to true for volume/flip if not set
+    private void startServiceIfEnabled(Context context, SharedPreferences prefs, String key,
+            boolean defaultEnabled, Class<?> serviceClass) {
+        boolean enabled = prefs.getBoolean(key, defaultEnabled);
         if (enabled) {
             Log.d(TAG, "Starting " + serviceClass.getSimpleName());
             try {
