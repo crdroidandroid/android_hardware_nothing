@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import org.aspends.nglyphs.R;
 import org.aspends.nglyphs.core.GlyphManagerV2;
@@ -32,6 +33,7 @@ public class AutoBrightnessService extends Service implements SensorEventListene
     private static final long CHECK_INTERVAL_MIN = 30;
     private static final long SAMPLE_WINDOW_SEC = 30;
     private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
+    private ScheduledFuture<?> checkTask;
     private final List<Float> sampleBuffer = new ArrayList<>();
     private int lastHardwareBrightness = -1;
     private boolean isSampling = false;
@@ -52,7 +54,12 @@ public class AutoBrightnessService extends Service implements SensorEventListene
         return START_STICKY;
     }
     private void scheduleCheck() {
-        scheduler.scheduleAtFixedRate(this::startSampling, 0, CHECK_INTERVAL_MIN, TimeUnit.MINUTES);
+        // onStartCommand() runs on every startService(); keep a single periodic task.
+        if (checkTask != null) {
+            checkTask.cancel(false);
+        }
+        checkTask = scheduler.scheduleAtFixedRate(
+                this::startSampling, 0, CHECK_INTERVAL_MIN, TimeUnit.MINUTES);
     }
 
     private void startSampling() {
