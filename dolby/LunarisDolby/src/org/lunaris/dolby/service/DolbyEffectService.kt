@@ -68,6 +68,8 @@ class DolbyEffectService : Service() {
 
     private val playbackCallback = object : AudioManager.AudioPlaybackCallback() {
         override fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>?) {
+            // Would undo the call bypass; checkCallState() restores the state after the call.
+            if (isInCall()) return
             val isActive = configs?.any { it.isActive } == true
             if (isActive) {
                 repository.applySavedState()
