@@ -228,8 +228,9 @@ public class BatteryGlyphService extends Service implements SensorEventListener 
                 if (totalDelta > 0.15f && isFaceDown && isProximityCovered
                         && (allowWhileOn || !powerManager.isInteractive()) && isCharging) {
                     triggerBatteryAnimation(5000);
-                } else if (!isJustPlugged
-                        && (!isCharging || (powerManager.isInteractive() && !allowWhileOn))) {
+                } else if (!isJustPlugged && powerManager.isInteractive() && !allowWhileOn) {
+                    // Unplugging cancels in batteryReceiver; doing it here for !isCharging
+                    // would kill the low battery animation.
                     AnimationManager.cancelPriority(AnimationManager.PRIORITY_BATTERY);
                 }
             }
