@@ -13,6 +13,9 @@ public class GlyphManagerV2 {
     private PowerManager.WakeLock wakeLock;
     private Context context;
     private final int[] currentFrame = new int[15];
+    // Cameras use the video LED as their recording light, so only turn it off if we lit it.
+    // Starts true so the first clear also removes a light left over from a killed process.
+    private volatile boolean videoLedOn = true;
 
     public static synchronized GlyphManagerV2 getInstance() {
         if (instance == null) {
@@ -74,6 +77,9 @@ public class GlyphManagerV2 {
     public void setBrightness(Glyph glyph, int brightness) {
         if (glyph == Glyph.SINGLE_LED) {
             int toggle = brightness > 0 ? 1 : 0;
+            if (toggle == 0 && !videoLedOn)
+                return;
+            videoLedOn = toggle == 1;
             String effectPath = PATH_ROOT + "/video_leds_effect";
             writeSysfs(effectPath, String.valueOf(toggle));
             return;
@@ -137,6 +143,9 @@ public class GlyphManagerV2 {
             Glyph g = entry.getKey();
             int b = Math.max(0, Math.min(entry.getValue(), MAX_BRIGHTNESS));
             if (g == Glyph.SINGLE_LED) {
+                if (b == 0 && !videoLedOn)
+                    continue;
+                videoLedOn = b > 0;
                 pathUpdates.put(PATH_ROOT + "/video_leds_effect", String.valueOf(b > 0 ? 1 : 0));
             } else {
                 pathUpdates.put(g.path, String.valueOf(b));
